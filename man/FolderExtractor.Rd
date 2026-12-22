@@ -24,9 +24,18 @@ FolderExtractor(
 \item{camera_tz_offset}{numeric.}
 }
 \value{
-An object of class \code{FolderExtractor}. This object stores settings for
-batch processing multiple video files within a directory. It identifies
-all compatible video files and prepares for extraction.
+An S7 object of class \code{FolderExtractor}. It stores the settings for
+batch processing multiple video files within a directory and the list of
+video files discovered. Properties are accessed with \code{@}:
+\itemize{
+\item \code{folder_path}: character scalar, normalised path to the folder with videos.
+\item \code{output_dir}: character scalar, normalised root output folder.
+\item \code{fps}: numeric scalar, frames per second to extract.
+\item \code{format}: character scalar, image format (\code{"jpg"} or \code{"png"}).
+\item \code{camera_tz_offset}: numeric scalar, camera UTC offset in hours.
+\item \code{video_files}: character vector, paths of the supported video files found.
+\item \code{results}: list of \code{VideoFrameExtractor} objects, populated by \code{\link[=extract]{extract()}}.
+}
 }
 \description{
 S7 Class for Batch Folder Video Frame Extraction
@@ -51,13 +60,19 @@ S7 Class for Batch Folder Video Frame Extraction
 
 \examples{
 video_dir <- system.file("extdata", package = "photoextractor")
-if (video_dir != "") {
+if (nzchar(video_dir)) {
   extractor <- FolderExtractor(
     folder_path = video_dir,
-    output_dir = tempdir(),
+    output_dir = file.path(tempdir(), "folder_example"),
     fps = 1,
     camera_tz_offset = -5
   )
   print(extractor)
+
+  # Extraction stamps timestamps with ExifTool, so only run it when available
+  if (!is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+    extractor <- extract(extractor, verbose = FALSE)
+    length(extractor@results)
+  }
 }
 }

@@ -8,6 +8,7 @@
 ^photoextractor\.Rcheck$
 ^tool-outputs$
 ^cran-comments\.md$
-^README.Rmd
+^README\.Rmd$
+^GEMINI\.md$
 ^LICENSE\.md$
 ^\.github$

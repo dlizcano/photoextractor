@@ -12,17 +12,29 @@ verify_timestamps(extractor, ...)
 \item{...}{Additional arguments.}
 }
 \value{
-A \code{data.frame} (returned invisibly) containing metadata extracted
-from the frames, such as original and modified timestamps. If no frames
-have been extracted, returns \code{NULL} invisibly with a message.
+A \code{data.frame} (returned invisibly) with one row per extracted frame
+and character columns such as \code{FileName}, \code{DateTimeOriginal}, \code{CreateDate}
+and \code{FileModifyDate}, as read back by ExifTool. Only tags reported by
+ExifTool are included, so columns such as \code{FileAccessDate} and
+\code{FileCreateDate} may be absent on some platforms (e.g. Linux). If no frames
+have been extracted yet, returns \code{NULL} invisibly with a message.
 }
 \description{
 Reads back the metadata from the extracted frames to verify it was correctly stamped.
 }
 \examples{
 video_file <- system.file("extdata", "sample.mp4", package = "photoextractor")
-if (video_file != "") {
-  extractor <- VideoFrameExtractor(video_file, output_dir = tempdir())
-  # verify_timestamps(extractor) # Only works after extract()
+# Extraction requires ExifTool (see README)
+if (nzchar(video_file) &&
+    !is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+  extractor <- VideoFrameExtractor(
+    video_path = video_file,
+    output_dir = file.path(tempdir(), "verify_example"),
+    fps = 1,
+    camera_tz_offset = -5
+  )
+  extractor <- extract(extractor, verbose = FALSE)
+  meta <- verify_timestamps(extractor)
+  nrow(meta)
 }
 }

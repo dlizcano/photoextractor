@@ -14,18 +14,34 @@ extract(extractor, verbose = TRUE, ...)
 \item{...}{Additional arguments.}
 }
 \value{
-The original extractor object (either \code{VideoFrameExtractor} or
-\code{FolderExtractor}) returned invisibly. The object is updated with the
-paths to the extracted frames or the results of the batch processing.
+The original extractor object, returned invisibly and of the same
+S7 class as the input (\code{VideoFrameExtractor} or \code{FolderExtractor}), with
+its properties updated:
+\itemize{
+\item For a \code{VideoFrameExtractor}, the \code{frame_paths} property holds a character
+vector with the paths of the extracted (and timestamped) image files.
+\item For a \code{FolderExtractor}, the \code{results} property holds a list with one
+\code{VideoFrameExtractor} object (or \code{NULL} for failed videos) per video.
+}
+
+As a side effect, the frames are written to \code{output_dir} and, when ExifTool
+is available, their EXIF and file timestamps are stamped.
 }
 \description{
 Generic function to extract frames from a video file or all videos in a folder.
 }
 \examples{
 video_file <- system.file("extdata", "sample.mp4", package = "photoextractor")
-# Check if external tools are available
-if (video_file != "" && av::av_media_info(video_file)$duration > 0) {
-  extractor <- VideoFrameExtractor(video_file, output_dir = tempdir())
-  # extract(extractor) # This requires exiftool to be installed
+# Extraction requires ExifTool (see README)
+if (nzchar(video_file) &&
+    !is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+  extractor <- VideoFrameExtractor(
+    video_path = video_file,
+    output_dir = file.path(tempdir(), "extract_example"),
+    fps = 1,
+    camera_tz_offset = -5
+  )
+  extractor <- extract(extractor, verbose = FALSE)
+  length(extractor@frame_paths)
 }
 }

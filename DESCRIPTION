@@ -1,10 +1,10 @@
 Package: photoextractor
 Title: Extract Pictograms from Videos with Metadata Preservation
-Version: 0.1.1
+Version: 0.1.2
 Authors@R: 
     person("Diego J.", "Lizcano", , "dj.lizcano@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-9648-0576"))
-Date: 2026-04-15
+Date: 2026-12-22
 Maintainer: Diego J. Lizcano <dj.lizcano@gmail.com>
 Description: Provides tools to extract frames (pictograms) from videos while 
     preserving and stamping original video metadata (recording date and time) 
@@ -13,7 +13,6 @@ Description: Provides tools to extract frames (pictograms) from videos while
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Imports: 
     S7,
     av,
@@ -30,3 +29,4 @@ BugReports: https://github.com/dlizcano/photoextractor/issues
 Suggests: 
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2

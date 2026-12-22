@@ -24,20 +24,31 @@ VideoFrameExtractor(
 \item{camera_tz_offset}{numeric. Camera UTC offset in hours (e.g. -5).}
 }
 \value{
-An object of class \code{VideoFrameExtractor}. This object stores information
-about a single video file, its output directory, frame rate, and calculated
-start time based on metadata. It is used to perform frame extraction and
-metadata stamping.
+An S7 object of class \code{VideoFrameExtractor}. It stores the settings
+of a single-video extraction job together with the parsed metadata of the
+source video. Properties are accessed with \code{@}:
+\itemize{
+\item \code{video_path}: character scalar, normalised path to the source video.
+\item \code{output_dir}: character scalar, normalised directory for extracted frames.
+\item \code{fps}: numeric scalar, frames per second to extract.
+\item \code{format}: character scalar, image format (\code{"jpg"} or \code{"png"}).
+\item \code{camera_tz_offset}: numeric scalar, camera UTC offset in hours.
+\item \code{start_time}: \code{POSIXct} scalar, recording start in UTC, derived from the
+video metadata (falling back to the file modification time).
+\item \code{frame_paths}: character vector of extracted frame paths; empty until
+\code{\link[=extract]{extract()}} has been called.
+}
 }
 \description{
 S7 Class for Single Video Frame Extraction
 }
 \details{
-This function scan a video for its metadata specifically date and time of creation
-and then extract a number of frames per second, saving the frames as pictures in format
-JPG or PNG on a specified path. The extracted frames are saved with date and time on Metadata.
-The function would be useful in situations when you program camera traps to shoot videos,
-but you need pictures to upload to Wildlife Insights.
+This function reads the video metadata, in particular the recording date and
+time, and stores it. Frames are extracted later with \code{\link[=extract]{extract()}} at the
+requested number of frames per second, saving them as JPG or PNG files in
+\code{output_dir} with the recording date and time written to their metadata.
+The function is useful when you program camera traps to shoot videos but need
+pictures to upload to Wildlife Insights.
 }
 \section{Slots}{
 
@@ -59,7 +70,7 @@ but you need pictures to upload to Wildlife Insights.
 
 \examples{
 video_file <- system.file("extdata", "sample.mp4", package = "photoextractor")
-if (video_file != "") {
+if (nzchar(video_file)) {
   extractor <- VideoFrameExtractor(
     video_path = video_file,
     output_dir = tempdir(),
@@ -67,5 +78,11 @@ if (video_file != "") {
     camera_tz_offset = -5
   )
   print(extractor)
+
+  # Extraction stamps timestamps with ExifTool, so only run it when available
+  if (!is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+    extractor <- extract(extractor, verbose = FALSE)
+    length(extractor@frame_paths)
+  }
 }
 }
