@@ -160,21 +160,30 @@ NULL
 #' @slot start_time POSIXct. Recording start (UTC).
 #' @slot frame_paths character. Paths of saved frames (after extract).
 #'
-#' @return An object of class `VideoFrameExtractor`. This object stores information
-#'   about a single video file, its output directory, frame rate, and calculated
-#'   start time based on metadata. It is used to perform frame extraction and
-#'   metadata stamping.
+#' @return An S7 object of class `VideoFrameExtractor`. It stores the settings
+#'   of a single-video extraction job together with the parsed metadata of the
+#'   source video. Properties are accessed with `@`:
+#'   - `video_path`: character scalar, normalised path to the source video.
+#'   - `output_dir`: character scalar, normalised directory for extracted frames.
+#'   - `fps`: numeric scalar, frames per second to extract.
+#'   - `format`: character scalar, image format (`"jpg"` or `"png"`).
+#'   - `camera_tz_offset`: numeric scalar, camera UTC offset in hours.
+#'   - `start_time`: `POSIXct` scalar, recording start in UTC, derived from the
+#'     video metadata (falling back to the file modification time).
+#'   - `frame_paths`: character vector of extracted frame paths; empty until
+#'     [extract()] has been called.
 #'
 #' @details
-#' This function scan a video for its metadata specifically date and time of creation
-#' and then extract a number of frames per second, saving the frames as pictures in format
-#' JPG or PNG on a specified path. The extracted frames are saved with date and time on Metadata.
-#' The function would be useful in situations when you program camera traps to shoot videos,
-#' but you need pictures to upload to Wildlife Insights.
+#' This function reads the video metadata, in particular the recording date and
+#' time, and stores it. Frames are extracted later with [extract()] at the
+#' requested number of frames per second, saving them as JPG or PNG files in
+#' `output_dir` with the recording date and time written to their metadata.
+#' The function is useful when you program camera traps to shoot videos but need
+#' pictures to upload to Wildlife Insights.
 #'
 #' @examples
 #' video_file <- system.file("extdata", "sample.mp4", package = "photoextractor")
-#' if (video_file != "") {
+#' if (nzchar(video_file)) {
 #'   extractor <- VideoFrameExtractor(
 #'     video_path = video_file,
 #'     output_dir = tempdir(),
@@ -182,6 +191,12 @@ NULL
 #'     camera_tz_offset = -5
 #'   )
 #'   print(extractor)
+#'
+#'   # Extraction stamps timestamps with ExifTool, so only run it when available
+#'   if (!is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+#'     extractor <- extract(extractor, verbose = FALSE)
+#'     length(extractor@frame_paths)
+#'   }
 #' }
 #' @export
 VideoFrameExtractor <- S7::new_class(
@@ -253,16 +268,30 @@ VideoFrameExtractor <- S7::new_class(
 #' @param verbose logical. If TRUE, progress messages are printed.
 #' @param ... Additional arguments.
 #'
-#' @return The original extractor object (either `VideoFrameExtractor` or
-#'   `FolderExtractor`) returned invisibly. The object is updated with the
-#'   paths to the extracted frames or the results of the batch processing.
+#' @return The original extractor object, returned invisibly and of the same
+#'   S7 class as the input (`VideoFrameExtractor` or `FolderExtractor`), with
+#'   its properties updated:
+#'   - For a `VideoFrameExtractor`, the `frame_paths` property holds a character
+#'     vector with the paths of the extracted (and timestamped) image files.
+#'   - For a `FolderExtractor`, the `results` property holds a list with one
+#'     `VideoFrameExtractor` object (or `NULL` for failed videos) per video.
+#'
+#'   As a side effect, the frames are written to `output_dir` and, when ExifTool
+#'   is available, their EXIF and file timestamps are stamped.
 #'
 #' @examples
 #' video_file <- system.file("extdata", "sample.mp4", package = "photoextractor")
-#' # Check if external tools are available
-#' if (video_file != "" && av::av_media_info(video_file)$duration > 0) {
-#'   extractor <- VideoFrameExtractor(video_file, output_dir = tempdir())
-#'   # extract(extractor) # This requires exiftool to be installed
+#' # Extraction requires ExifTool (see README)
+#' if (nzchar(video_file) &&
+#'     !is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+#'   extractor <- VideoFrameExtractor(
+#'     video_path = video_file,
+#'     output_dir = file.path(tempdir(), "extract_example"),
+#'     fps = 1,
+#'     camera_tz_offset = -5
+#'   )
+#'   extractor <- extract(extractor, verbose = FALSE)
+#'   length(extractor@frame_paths)
 #' }
 #' @export
 extract <- S7::new_generic("extract", "extractor", function(extractor, verbose = TRUE, ...) {  S7::S7_dispatch()
@@ -349,15 +378,27 @@ S7::method(extract, VideoFrameExtractor) <- function(extractor, verbose = TRUE, 
 #' @param extractor An object of class `VideoFrameExtractor`.
 #' @param ... Additional arguments.
 #'
-#' @return A `data.frame` (returned invisibly) containing metadata extracted
-#'   from the frames, such as original and modified timestamps. If no frames
-#'   have been extracted, returns `NULL` invisibly with a message.
+#' @return A `data.frame` (returned invisibly) with one row per extracted frame
+#'   and character columns such as `FileName`, `DateTimeOriginal`, `CreateDate`
+#'   and `FileModifyDate`, as read back by ExifTool. Only tags reported by
+#'   ExifTool are included, so columns such as `FileAccessDate` and
+#'   `FileCreateDate` may be absent on some platforms (e.g. Linux). If no frames
+#'   have been extracted yet, returns `NULL` invisibly with a message.
 #'
 #' @examples
 #' video_file <- system.file("extdata", "sample.mp4", package = "photoextractor")
-#' if (video_file != "") {
-#'   extractor <- VideoFrameExtractor(video_file, output_dir = tempdir())
-#'   # verify_timestamps(extractor) # Only works after extract()
+#' # Extraction requires ExifTool (see README)
+#' if (nzchar(video_file) &&
+#'     !is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+#'   extractor <- VideoFrameExtractor(
+#'     video_path = video_file,
+#'     output_dir = file.path(tempdir(), "verify_example"),
+#'     fps = 1,
+#'     camera_tz_offset = -5
+#'   )
+#'   extractor <- extract(extractor, verbose = FALSE)
+#'   meta <- verify_timestamps(extractor)
+#'   nrow(meta)
 #' }
 #' @export
 verify_timestamps <- S7::new_generic("verify_timestamps", "extractor")
@@ -373,9 +414,12 @@ S7::method(verify_timestamps, VideoFrameExtractor) <- function(extractor, ...) {
     tags = c("FileName", "DateTimeOriginal", "CreateDate",
              "FileModifyDate", "FileAccessDate", "FileCreateDate")
   )
+  wanted <- c("FileName", "DateTimeOriginal", "CreateDate",
+              "FileModifyDate", "FileAccessDate", "FileCreateDate")
+  cols <- intersect(wanted, names(meta))
+  meta <- meta[, cols, drop = FALSE]
   cat("\n-- Verified timestamps ---------------------------------\n")
-  print(meta[, c("FileName", "DateTimeOriginal", "CreateDate",
-                 "FileModifyDate", "FileAccessDate", "FileCreateDate")])
+  print(meta)
   cat("--------------------------------------------------------\n")
   invisible(meta)
 }
@@ -421,20 +465,33 @@ S7::method(print, VideoFrameExtractor) <- function(x, ...) {
 #' @slot video_files character. Discovered video paths.
 #' @slot results list. List of VideoFrameExtractor objects.
 #'
-#' @return An object of class `FolderExtractor`. This object stores settings for
-#'   batch processing multiple video files within a directory. It identifies
-#'   all compatible video files and prepares for extraction.
+#' @return An S7 object of class `FolderExtractor`. It stores the settings for
+#'   batch processing multiple video files within a directory and the list of
+#'   video files discovered. Properties are accessed with `@`:
+#'   - `folder_path`: character scalar, normalised path to the folder with videos.
+#'   - `output_dir`: character scalar, normalised root output folder.
+#'   - `fps`: numeric scalar, frames per second to extract.
+#'   - `format`: character scalar, image format (`"jpg"` or `"png"`).
+#'   - `camera_tz_offset`: numeric scalar, camera UTC offset in hours.
+#'   - `video_files`: character vector, paths of the supported video files found.
+#'   - `results`: list of `VideoFrameExtractor` objects, populated by [extract()].
 #'
 #' @examples
 #' video_dir <- system.file("extdata", package = "photoextractor")
-#' if (video_dir != "") {
+#' if (nzchar(video_dir)) {
 #'   extractor <- FolderExtractor(
 #'     folder_path = video_dir,
-#'     output_dir = tempdir(),
+#'     output_dir = file.path(tempdir(), "folder_example"),
 #'     fps = 1,
 #'     camera_tz_offset = -5
 #'   )
 #'   print(extractor)
+#'
+#'   # Extraction stamps timestamps with ExifTool, so only run it when available
+#'   if (!is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+#'     extractor <- extract(extractor, verbose = FALSE)
+#'     length(extractor@results)
+#'   }
 #' }
 #' @export
 FolderExtractor <- S7::new_class(

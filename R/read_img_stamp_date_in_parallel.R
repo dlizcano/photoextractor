@@ -18,7 +18,11 @@ NULL
 #' @param n_workers integer. Number of parallel workers (default detectCores() - 1).
 #' @param verbose logical. If TRUE, prints progress and summary.
 #'
-#' @return A character vector of processed file paths.
+#' @return A character vector (returned invisibly) of the input file paths,
+#'   including both successfully stamped and failed files. When `verbose = TRUE`,
+#'   the number of processed and failed files is printed. As a side effect, the
+#'   EXIF `DateTimeOriginal` and `CreateDate` tags of each successfully processed
+#'   image are overwritten with the date and time read from the image text.
 #'
 #' @details
 #' The function assumes that the date and time are printed as text on the image and can be
@@ -31,9 +35,20 @@ NULL
 #' we plan a future fix. 
 #'
 #' @examples
-#' \dontrun{
-#' files <- list.files("path/to/images", pattern = "\\.jpg$", full.names = TRUE)
-#' read_img_stamp_date_in_parallel(files)
+#' # The example needs both Tesseract and ExifTool
+#' if (!is.null(tryCatch(exiftoolr::exif_version(), error = function(e) NULL))) {
+#'   # Create a small image with a printed date and time
+#'   img <- tempfile(fileext = ".png")
+#'   grDevices::png(img, width = 640, height = 240)
+#'   grid::grid.newpage()
+#'   grid::grid.text("12/25/2024 08:30:00", gp = grid::gpar(fontsize = 60))
+#'   grDevices::dev.off()
+#'
+#'   stamped <- read_img_stamp_date_in_parallel(
+#'     img, tzone = "America/Bogota", n_workers = 1, verbose = FALSE
+#'   )
+#'   stamped
+#'   exiftoolr::exif_read(img, tags = "DateTimeOriginal")
 #' }
 #' @export
 read_img_stamp_date_in_parallel <- function(files,
